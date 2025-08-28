@@ -2,6 +2,8 @@
 
 This page shows practical examples of building password patterns with HashSmith.
 
+**Additional examples**: See `tests/test_patterns.py` and `tests/test_transform.py` for comprehensive test cases demonstrating pattern operations and transforms.
+
 ## Basic Patterns
 
 ### Word + Number Combinations
@@ -25,8 +27,10 @@ pattern = P(["admin", "user"]).expand(Transform.CAPITALIZE) & P(["123"])
 ### Optional Suffixes
 
 ```python
+from hashsmith.patterns import EMPTY
+
 # Optional symbol suffix using empty string
-pattern = P(["password"]) & P(["", "!", "$", "#"])
+pattern = P(["password"]) & (P(["!", "$", "#"]) | EMPTY)
 # Generates: ["password", "password!", "password$", "password#"]
 ```
 
@@ -67,6 +71,43 @@ pattern = (
 
 ## Real-World Scenarios
 
+### Importing Items From Files
+
+```python
+from hashsmith.patterns import P, Transform
+
+# Describe the structure using independent sources (one item per line per file)
+corporate_pattern = (
+    (P.from_file("names.txt") | P.from_file("nicks.txt").alter(Transform.CAPITALIZE)) &
+    P.from_file("projects.txt") &
+    P.from_file("codes.txt")
+)
+
+# Iterate or save
+for pwd in corporate_pattern.generate(min_len=1, max_len=32):
+    print(pwd)
+```
+
+### Running Hashcat with Generated Wordlists
+
+```python
+from hashsmith.attacks import DictionaryAttack
+from hashsmith.core import HashcatRunner
+
+# Build your pattern and save to a wordlist
+# save_to_file(pattern, "custom.txt", min_len=8, max_len=16)
+
+attack = DictionaryAttack("/usr/bin/hashcat")
+runner = HashcatRunner("/usr/bin/hashcat")
+
+cmd = attack.generate_command(
+    hash_file="hashes.txt",
+    wordlist="custom.txt",
+)
+
+runner.run(cmd)
+```
+
 ### Common Password Structure
 
 ```python
@@ -104,7 +145,7 @@ pattern = (
 
 1. **Use `.expand()` for inclusive transformations** - keeps originals and adds variations
 2. **Use `.alter()` for exclusive transformations** - replaces originals with new forms
-3. **Empty strings `""` create optional parts** - useful for suffixes and separators
+3. **Empty pattern `EMPTY` creates optional parts** - use `EMPTY` constant or `P([""])` for optional components
 4. **Chain transformations carefully** - `.alter()` followed by `.expand()` works well
 5. **Use length constraints** - `pattern.generate(min_len=6, max_len=15)` to control output size
 
